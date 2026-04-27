@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Industrial Embedded Systems Simulator — Virtual microcontroller with real-time HMI dashboard">
+    <title>Industrial MCU Simulator — HMI Dashboard</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <!-- ===== TOP BAR ===== -->
+    <div class="top-bar">
+        <div class="top-bar-left">
+            <div class="logo">
+                <div class="logo-icon">⚙</div>
+                <div class="logo-text">Industrial <span>MCU</span> Simulator</div>
+            </div>
+            <div id="statusBadge" class="status-badge idle">
+                <div class="status-dot"></div>
+                <span id="statusText">IDLE</span>
+            </div>
+        </div>
+        <div class="controls">
+            <button id="btnRun" class="ctrl-btn run" title="Run program">▶ Run</button>
+            <button id="btnPause" class="ctrl-btn pause" title="Pause execution">⏸ Pause</button>
+            <button id="btnStep" class="ctrl-btn step" title="Step one instruction">⏭ Step</button>
+            <button id="btnReset" class="ctrl-btn reset" title="Reset simulator">⟲ Reset</button>
+            <div class="speed-control">
+                <label>Speed</label>
+                <input type="range" id="speedSlider" class="speed-slider" min="1" max="50" value="10">
+            </div>
+            <button id="btnEstop" class="ctrl-btn estop" title="Emergency Stop">⚠ E-STOP</button>
+        </div>
+    </div>
+
+    <!-- ===== MAIN LAYOUT ===== -->
+    <div class="main-layout">
+
+        <!-- ===== LEFT: CPU STATE ===== -->
+        <div class="left-column">
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-title"><span class="panel-title-icon">🔲</span> CPU Registers</div>
+                </div>
+                <div class="panel-body">
+                    <div id="registerGrid" class="register-grid"></div>
+                    <div class="special-regs">
+                        <div class="special-reg">
+                            <span class="reg-name">PC</span>
+                            <span id="regPC" class="reg-value">0x0000</span>
+                        </div>
+                        <div class="special-reg">
+                            <span class="reg-name">SP</span>
+                            <span id="regSP" class="reg-value">0x0FFF</span>
+                        </div>
+                        <div class="special-reg">
+                            <span class="reg-name">SR</span>
+                            <span id="regSR" class="reg-value">0x00</span>
+                        </div>
+                    </div>
+                    <div id="flagsDisplay" class="flags-display"></div>
+                    <div class="current-instr">
+                        <span style="color:var(--text-muted);font-size:10px;">CURRENT →</span><br>
+                        <span id="currentInstr">—</span>
+                    </div>
+                    <div id="cycleCount" class="cycle-count">Cycle: 0</div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-title"><span class="panel-title-icon">📡</span> Interrupt Log</div>
+                </div>
+                <div class="panel-body">
+                    <div id="interruptLog" class="interrupt-log">
+                        <div class="empty-state" style="padding:16px;">
+                            <div style="font-size:12px;color:var(--text-muted);">No interrupts yet</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== CENTER: FACTORY FLOOR ===== -->
+        <div class="center-column">
+            <div class="panel" style="flex:1;">
+                <div class="panel-header">
+                    <div class="panel-title"><span class="panel-title-icon">🏭</span> Factory Floor — Live View</div>
+                </div>
+                <div class="panel-body">
+                    <div class="factory-floor">
+
+                        <!-- Indicator Lights -->
+                        <div class="panel indicator-panel" style="background:var(--bg-input);border-radius:10px;">
+                            <div class="panel-header" style="padding:8px 12px;">
+                                <div class="panel-title" style="font-size:10px;">💡 Status Indicators</div>
+                            </div>
+                            <div class="indicators-row">
+                                <div class="indicator">
+                                    <div id="lightGreen" class="indicator-light green"></div>
+                                    <div class="indicator-label">Running</div>
+                                </div>
+                                <div class="indicator">
+                                    <div id="lightAmber" class="indicator-light amber"></div>
+                                    <div class="indicator-label">Warning</div>
+                                </div>
+                                <div class="indicator">
+                                    <div id="lightRed" class="indicator-light red"></div>
+                                    <div class="indicator-label">Fault</div>
+                                </div>
+                                <div class="indicator">
+                                    <div id="buzzerIndicator" class="buzzer-indicator">🔔</div>
+                                    <div class="indicator-label">Alarm</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Temperature Gauge -->
+                        <div class="panel gauge-widget" style="background:var(--bg-input);border-radius:10px;">
+                            <div class="panel-header" style="padding:8px 12px;">
+                                <div class="panel-title" style="font-size:10px;">🌡️ Furnace Temperature</div>
+                            </div>
+                            <div class="gauge-container">
+                                <svg class="gauge-svg" viewBox="0 0 200 120">
+                                    <path class="gauge-track" d="M 20 100 A 80 80 0 0 1 180 100"/>
+                                    <path id="tempGaugeFill" class="gauge-fill" d="M 20 100 A 80 80 0 0 1 180 100"
+                                          stroke="var(--green)" stroke-dasharray="251" stroke-dashoffset="251"/>
+                                    <text id="tempValue" class="gauge-value" x="100" y="90">850</text>
+                                    <text class="gauge-unit" x="100" y="108">°C</text>
+                                </svg>
+                                <div class="gauge-label">Furnace Core Temperature</div>
+                            </div>
+                        </div>
+
+                        <!-- Pressure Gauge -->
+                        <div class="panel gauge-widget" style="background:var(--bg-input);border-radius:10px;">
+                            <div class="panel-header" style="padding:8px 12px;">
+                                <div class="panel-title" style="font-size:10px;">🔵 Pipeline Pressure</div>
+                            </div>
+                            <div class="gauge-container">
+                                <svg class="gauge-svg" viewBox="0 0 200 120">
+                                    <path class="gauge-track" d="M 20 100 A 80 80 0 0 1 180 100"/>
+                                    <path id="pressGaugeFill" class="gauge-fill" d="M 20 100 A 80 80 0 0 1 180 100"
+                                          stroke="var(--accent-blue)" stroke-dasharray="251" stroke-dashoffset="251"/>
+                                    <text id="pressValue" class="gauge-value" x="100" y="90">4.5</text>
+                                    <text class="gauge-unit" x="100" y="108">bar</text>
+                                </svg>
+                                <div class="gauge-label">Pipeline Pressure</div>
+                            </div>
+                        </div>
+
+                        <!-- Motor Display -->
+                        <div class="panel" style="background:var(--bg-input);border-radius:10px;grid-column: 1 / -1;">
+                            <div class="panel-header" style="padding:8px 12px;">
+                                <div class="panel-title" style="font-size:10px;">⚡ Conveyor Belt Motor</div>
+                            </div>
+                            <div class="motor-display">
+                                <div style="display:flex;align-items:center;gap:32px;width:100%;">
+                                    <div id="motorVisual" class="motor-visual">
+                                        <div class="motor-rotor"></div>
+                                    </div>
+                                    <div style="flex:1;">
+                                        <div class="motor-stats">
+                                            <div class="motor-rpm"><span id="motorRPM">0</span></div>
+                                            <div class="motor-label">RPM</div>
+                                        </div>
+                                        <div class="motor-bar" style="margin-top:10px;">
+                                            <div id="motorBarFill" class="motor-bar-fill" style="width:0%"></div>
+                                        </div>
+                                        <div style="display:flex;justify-content:space-between;margin-top:4px;">
+                                            <span class="motor-label">Target: <span id="motorTarget">0</span></span>
+                                            <span class="motor-label">Status: <span id="motorStatus">OFF</span></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Scenario Controls -->
+                        <div class="scenario-controls">
+                            <div class="panel-header" style="padding:8px 0;">
+                                <div class="panel-title" style="font-size:10px;">🎛️ Simulation Scenarios</div>
+                            </div>
+                            <div class="scenario-btns">
+                                <button class="scenario-btn" onclick="loadSample('furnace_monitor')">🌡️ Furnace Monitor</button>
+                                <button class="scenario-btn" onclick="loadSample('conveyor_control')">⚡ Conveyor Control</button>
+                                <button class="scenario-btn" onclick="loadSample('blink_indicator')">💡 Blink Indicators</button>
+                                <button class="scenario-btn" onclick="loadSample('emergency_stop')">🚨 E-STOP Demo</button>
+                                <button id="btnOverheat" class="scenario-btn danger" onclick="toggleOverheat()">🔥 Simulate Overheat</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== RIGHT: CODE + MEMORY ===== -->
+        <div class="right-column">
+            <div class="panel" style="flex:1;">
+                <div class="panel-header">
+                    <div class="panel-title"><span class="panel-title-icon">📝</span> Program</div>
+                </div>
+                <div class="panel-body">
+                    <div class="tab-row">
+                        <button class="tab-btn active" onclick="switchTab('loaded')">Loaded Code</button>
+                        <button class="tab-btn" onclick="switchTab('editor')">Custom Editor</button>
+                    </div>
+
+                    <div id="tabLoaded" class="tab-content active">
+                        <div id="programName" style="font-size:12px;color:var(--accent-cyan);font-weight:600;margin-bottom:8px;">No program loaded</div>
+                        <div id="codeDisplay" class="code-display">
+                            <div class="empty-state">
+                                <div class="empty-state-icon">📋</div>
+                                <div class="empty-state-text">Select a program from the<br>Simulation Scenarios below</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="tabEditor" class="tab-content">
+                        <textarea id="codeEditor" class="code-editor" placeholder="; Write your assembly program here
+; Example:
+        MOV R0, #0x07
+        STR R0, [0x1001]
+        MOV R0, #1
+        STR R0, [0x1000]
+        SEI
+LOOP:
+        JMP LOOP"></textarea>
+                        <button class="load-btn" onclick="loadCustomProgram()">⚡ Assemble & Load</button>
+                        <div id="assembleError"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-title"><span class="panel-title-icon">🔌</span> GPIO Pins</div>
+                </div>
+                <div class="panel-body">
+                    <div id="gpioPins"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
